@@ -1,51 +1,70 @@
-"""Funniest One-Line World Prediction for 2030 entry.
+"""Entry for Funniest One-Line World Prediction for 2030.
 
-Writes one plain-text line (plus a trailing newline) to /output/entry.txt.
-Falls back to ./entry.txt when /output is not writable (local testing).
+Writes the single final line, plus a trailing newline, to
+/output/entry.txt, falling back to ./entry.txt when /output
+cannot be created or written.
 """
 
 import os
 
-ENTRY = (
-    "In 2030, couples therapy will start by deciding whether the house "
-    "assistant is allowed to testify about who really said sorry first."
+ENTRY_TEXT = (
+    "In 2030, couples therapy will start by deciding whether "
+    "the house assistant is allowed to testify about who really "
+    "said sorry first."
 )
-
-MAX_CHARS = 180
+MIN_LENGTH = 1
+MAX_LENGTH = 180
+PRIMARY_DIR = "/output"
+OUTPUT_FILENAME = "entry.txt"
+TEXT_ENCODING = "utf-8"
 
 
 def validate(text):
-    """Check the entry satisfies the competition rules; raise if not."""
+    """Check the entry satisfies the one-line constraints."""
     if not isinstance(text, str):
         raise TypeError("entry must be a string")
-    if not (1 <= len(text) <= MAX_CHARS):
+    if not MIN_LENGTH <= len(text) <= MAX_LENGTH:
         raise ValueError(
-            "entry must be 1-%d characters, got %d" % (MAX_CHARS, len(text))
+            f"entry must be {MIN_LENGTH}-{MAX_LENGTH} characters, "
+            f"got {len(text)}"
         )
     if not text.strip():
         raise ValueError("entry must not be only whitespace")
     if "\n" in text or "\r" in text:
-        raise ValueError("entry must be a single line (no newline characters)")
-    text.encode("utf-8")  # raises UnicodeEncodeError if not encodable
-    return text
+        raise ValueError("entry must be a single line without newlines")
+    text.encode(TEXT_ENCODING)
+    return True
+
+
+def primary_output_path():
+    """Return the preferred output path, creating its directory."""
+    os.makedirs(PRIMARY_DIR, exist_ok=True)
+    return os.path.join(PRIMARY_DIR, OUTPUT_FILENAME)
+
+
+def fallback_output_path():
+    """Return the local fallback output path."""
+    return os.path.join(".", OUTPUT_FILENAME)
+
+
+def write_entry(text):
+    """Write text plus a trailing newline, with fallback handling."""
+    payload = text + "\n"
+    try:
+        path = primary_output_path()
+        with open(path, "w", encoding=TEXT_ENCODING, newline="\n") as handle:
+            handle.write(payload)
+        return path
+    except OSError:
+        path = fallback_output_path()
+        with open(path, "w", encoding=TEXT_ENCODING, newline="\n") as handle:
+            handle.write(payload)
+        return path
 
 
 def main():
-    line = validate(ENTRY)
-    payload = (line + "\n").encode("utf-8")
-
-    out_path = "/output/entry.txt"
-    try:
-        os.makedirs("/output", exist_ok=True)
-        with open(out_path, "wb") as f:
-            f.write(payload)
-    except OSError:
-        out_path = os.path.join(os.getcwd(), "entry.txt")
-        with open(out_path, "wb") as f:
-            f.write(payload)
-
-    print(line)
-    print("(%d characters, written to %s)" % (len(line), out_path))
+    validate(ENTRY_TEXT)
+    write_entry(ENTRY_TEXT)
 
 
 if __name__ == "__main__":
